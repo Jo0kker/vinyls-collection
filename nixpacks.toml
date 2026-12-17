@@ -84,6 +84,7 @@ chmod -R 775 /app/storage /app/bootstrap/cache
 
 # Remove any existing log files that might have wrong permissions
 rm -f /app/storage/logs/laravel.log
+touch /app/storage/logs/laravel.log
 
 # Ensure logs directory belongs to www-data
 chown -R www-data:www-data /app/storage/logs
@@ -187,8 +188,10 @@ process_name=%(program_name)s_%(process_num)02d
 command=php-fpm -y /assets/php-fpm.conf -F
 autostart=true
 autorestart=true
-stdout_logfile=/var/log/worker-phpfpm.log
-stderr_logfile=/var/log/worker-phpfpm.log
+stdout_logfile=/dev/fd/1
+stdout_logfile_maxbytes=0
+stderr_logfile=/dev/fd/2
+stderr_logfile_maxbytes=0
 '''
 
 "worker-laravel.conf" = '''
@@ -204,6 +207,30 @@ startsecs=0
 stopwaitsecs=3600
 stdout_logfile=/var/log/worker-laravel.log
 stderr_logfile=/var/log/worker-laravel.log
+'''
+
+"worker-mail.conf" = '''
+[program:worker-mail]
+command=bash -c 'exec php /app/artisan queue:work --queue=mail --sleep=3 --tries=3 --timeout=30 --max-time=3600'
+autostart=true
+autorestart=true
+stopasgroup=true
+killasgroup=true
+stdout_logfile=/dev/fd/1
+stdout_logfile_maxbytes=0
+stderr_logfile=/dev/fd/2
+stderr_logfile_maxbytes=0
+'''
+
+"worker-laravel-error-forwarder.conf" = '''
+[program:worker-laravel-error-forwarder]
+command=bash -c "tail -n 0 -F /app/storage/logs/laravel.log | grep --line-buffered -E 'production\.(ERROR|CRITICAL|ALERT|EMERGENCY)'"
+autostart=true
+autorestart=true
+stdout_logfile=/dev/fd/1
+stdout_logfile_maxbytes=0
+stderr_logfile=/dev/fd/2
+stderr_logfile_maxbytes=0
 '''
 
 "worker-inertia-ssr.conf" = '''
@@ -239,6 +266,9 @@ stdout_logfile=/var/log/worker-reverb.log
 '''
 
 "php-fpm.conf" = '''
+[global]
+error_log = /proc/self/fd/2
+
 [www]
 listen = 127.0.0.1:9000
 user = www-data
@@ -250,6 +280,8 @@ pm.max_children = 50
 pm.min_spare_servers = 4
 pm.max_spare_servers = 32
 pm.start_servers = 18
+catch_workers_output = yes
+decorate_workers_output = no
 clear_env = no
 php_admin_value[post_max_size] = 100M
 php_admin_value[upload_max_filesize] = 100M

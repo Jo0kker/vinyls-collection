@@ -4,8 +4,10 @@ use App\Models\ThreadSubscription;
 use App\Models\User;
 use App\Notifications\NewForumPostNotification;
 use Illuminate\Notifications\Channels\MailChannel;
+use Illuminate\Notifications\SendQueuedNotifications;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Queue;
 use TeamTeaTime\Forum\Models\Category;
 use TeamTeaTime\Forum\Models\Post;
 use TeamTeaTime\Forum\Models\Thread;
@@ -113,8 +115,9 @@ test('new forum replies notify subscribed users except the reply author and subs
     ]);
 });
 
-test('a mail delivery failure does not turn a successfully stored forum reply into a 500 response', function () {
+test('a forum reply queues its email without contacting the mail service during the request', function () {
     config()->set('services.recaptcha.enabled', false);
+    Queue::fake();
 
     $threadAuthor = forumNotificationUser(['email' => 'thread-author@example.com']);
     $replyAuthor = forumNotificationUser(['email' => 'reply-author@example.com']);
@@ -147,21 +150,21 @@ test('a mail delivery failure does not turn a successfully stored forum reply in
     ]);
 
     $mailChannel = Mockery::mock(MailChannel::class);
-    $mailChannel->shouldReceive('send')
-        ->once()
-        ->andThrow(new RuntimeException('Service email indisponible'));
+    $mailChannel->shouldNotReceive('send');
     app()->instance(MailChannel::class, $mailChannel);
 
     $this->actingAs($replyAuthor)
         ->post(route('forum.post.store', $thread->id), [
-            'content' => 'Réponse conservée même si le mail échoue',
+            'content' => 'Réponse conservée pendant que le mail est en attente',
         ])
         ->assertRedirect();
 
     $this->assertDatabaseHas('forum_posts', [
         'thread_id' => $thread->id,
         'author_id' => $replyAuthor->id,
-        'content' => 'Réponse conservée même si le mail échoue',
+        'content' => 'Réponse conservée pendant que le mail est en attente',
         'sequence' => 2,
     ]);
+
+    Queue::assertPushed(SendQueuedNotifications::class, fn ($job) => $job->notification instanceof NewForumPostNotification && $job->queue === 'mail');
 });

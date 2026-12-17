@@ -4,11 +4,15 @@ namespace App\Notifications;
 
 use App\Models\ForumPost;
 use App\Models\ForumThread;
+use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
-class NewForumPostNotification extends Notification
+class NewForumPostNotification extends Notification implements ShouldQueue
 {
+    use Queueable;
+
     protected ForumThread $thread;
     protected ForumPost $post;
 
@@ -29,6 +33,11 @@ class NewForumPostNotification extends Notification
     public function via(object $notifiable): array
     {
         return ['mail'];
+    }
+
+    public function viaQueues(): array
+    {
+        return ['mail' => 'mail'];
     }
 
     /**

@@ -21,6 +21,11 @@ class SupportTicketConfirmationNotification extends Notification implements Shou
         return ['mail'];
     }
 
+    public function viaQueues(): array
+    {
+        return ['mail' => 'mail'];
+    }
+
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage)
