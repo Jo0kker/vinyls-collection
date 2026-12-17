@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\ForumVisibility;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
@@ -12,10 +13,10 @@ class ForumController extends Controller
 {
     public function index()
     {
-        $categories = Category::whereNull('parent_id')
+        $categories = ForumVisibility::categories(Category::query())->whereNull('parent_id')
             ->withCount('threads')
             ->with(['children' => function($query) {
-                $query->withCount('threads')->orderBy('_lft');
+                ForumVisibility::categories($query)->withCount('threads')->orderBy('_lft');
             }])
             ->orderBy('_lft')
             ->get()
@@ -51,7 +52,7 @@ class ForumController extends Controller
 
     public function recent()
     {
-        $threads = Thread::with(['author', 'category', 'lastPost.author'])
+        $threads = ForumVisibility::threads(Thread::query())->with(['author', 'category', 'lastPost.author'])
             ->whereNull('deleted_at')
             ->orderBy('updated_at', 'desc')
             ->paginate(20);
@@ -97,7 +98,7 @@ class ForumController extends Controller
         $user = auth()->user();
         
         // Récupérer les threads non lus avec une requête optimisée
-        $threads = Thread::with(['author', 'category', 'lastPost.author'])
+        $threads = ForumVisibility::threads(Thread::query())->with(['author', 'category', 'lastPost.author'])
             ->leftJoin('forum_threads_read', function ($join) use ($user) {
                 $join->on('forum_threads.id', '=', 'forum_threads_read.thread_id')
                      ->where('forum_threads_read.user_id', $user->id);
@@ -154,7 +155,7 @@ class ForumController extends Controller
         $user = auth()->user();
         
         // Récupérer tous les threads non lus
-        $unreadThreads = Thread::leftJoin('forum_threads_read', function ($join) use ($user) {
+        $unreadThreads = ForumVisibility::threads(Thread::query())->leftJoin('forum_threads_read', function ($join) use ($user) {
                 $join->on('forum_threads.id', '=', 'forum_threads_read.thread_id')
                      ->where('forum_threads_read.user_id', $user->id);
             })
@@ -175,7 +176,7 @@ class ForumController extends Controller
 
     public function myThreads()
     {
-        $threads = Thread::with(['author', 'category', 'lastPost.author'])
+        $threads = ForumVisibility::threads(Thread::query())->with(['author', 'category', 'lastPost.author'])
             ->where('author_id', auth()->id())
             ->whereNull('deleted_at')
             ->orderBy('updated_at', 'desc')
@@ -239,7 +240,7 @@ class ForumController extends Controller
 
             // Search in thread titles and post content using full-text search
             // Priority: title matches rank higher than content matches
-            $threads = Thread::with(['author', 'category', 'lastPost.author'])
+            $threads = ForumVisibility::threads(Thread::query())->with(['author', 'category', 'lastPost.author'])
                 ->select('forum_threads.*')
                 ->selectRaw("
                     GREATEST(
@@ -287,7 +288,8 @@ class ForumController extends Controller
                 ->whereNull('forum_threads.deleted_at')
                 ->orderByDesc('search_rank')
                 ->orderByDesc('forum_threads.updated_at')
-                ->paginate(20);
+                ->paginate(20)
+                ->appends($request->only('q'));
 
             // Transform threads data
             $threads->getCollection()->transform(function ($thread) use ($query) {

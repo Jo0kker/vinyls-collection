@@ -390,7 +390,7 @@
 
                                             <div class="flex justify-between items-start mb-4">
                                                 <div class="flex items-center gap-2">
-                                                    <a :href="route('forum.thread.show', { thread_id: thread.id }) + '#post-' + post.sequence"
+                                                    <a :href="route('forum.thread.show', { thread_id: thread.id, page: posts.current_page }) + '#post-' + post.id"
                                                        class="text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 font-medium">
                                                         #{{ post.sequence || 'N/A' }}
                                                     </a>
@@ -444,7 +444,7 @@
 
                                             <div class="flex items-center gap-4 mt-4 pt-4 border-t border-gray-200 dark:border-gray-600 mt-auto">
                                                 <template v-if="!post.deleted_at">
-                                                    <a :href="route('forum.thread.show', { thread_id: thread.id }) + '#post-' + post.sequence"
+                                                    <a :href="route('forum.thread.show', { thread_id: thread.id, page: posts.current_page }) + '#post-' + post.id"
                                                        class="text-sm text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 flex items-center gap-1">
                                                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.102m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"></path>
@@ -524,7 +524,7 @@
                                                         </Link>
                                                     </div>
                                                     <a v-if="post.sequence"
-                                                       :href="route('forum.thread.show', { thread_id: thread.id }) + '#post-' + post.sequence"
+                                                       :href="route('forum.thread.show', { thread_id: thread.id, page: posts.current_page }) + '#post-' + post.id"
                                                        class="text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 text-xs">
                                                         #{{ post.sequence }}
                                                     </a>
@@ -602,7 +602,7 @@
                                                                     Modifier
                                                                 </button>
 
-                                                                <a :href="route('forum.thread.show', { thread_id: thread.id }) + '#post-' + post.sequence"
+                                                                <a :href="route('forum.thread.show', { thread_id: thread.id, page: posts.current_page }) + '#post-' + post.id"
                                                                    @click="closePostMenu(post.id)"
                                                                    class="block w-full text-left px-3 py-2 text-xs text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-600">
                                                                     <svg class="w-3 h-3 inline mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">

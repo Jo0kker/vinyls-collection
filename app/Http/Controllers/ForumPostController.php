@@ -7,16 +7,17 @@ use App\Models\ForumThread;
 use App\Models\ThreadSubscription;
 use App\Notifications\NewForumPostNotification;
 use App\Services\RecaptchaVerifier;
+use App\Support\ForumVisibility;
 use Illuminate\Http\Request;
 use TeamTeaTime\Forum\Models\Post;
-use TeamTeaTime\Forum\Models\Thread;
 use Throwable;
 
 class ForumPostController extends Controller
 {
     public function store(Request $request, RecaptchaVerifier $recaptcha, $thread_id)
     {
-        $thread = Thread::findOrFail($thread_id);
+        $thread = ForumVisibility::threadOrFail((int) $thread_id);
+        abort_if($thread->locked && ! ForumVisibility::canModerate(), 403);
 
         $request->validate([
             'content' => 'required|string',
@@ -107,6 +108,7 @@ class ForumPostController extends Controller
     public function edit($post_id)
     {
         $post = Post::findOrFail($post_id);
+        ForumVisibility::threadOrFail((int) $post->thread_id);
 
         // Check permissions
         $user = auth()->user();
@@ -123,6 +125,7 @@ class ForumPostController extends Controller
     public function update(Request $request, $post_id)
     {
         $post = Post::findOrFail($post_id);
+        ForumVisibility::threadOrFail((int) $post->thread_id);
 
         // Check permissions
         $user = auth()->user();
@@ -144,6 +147,7 @@ class ForumPostController extends Controller
     public function destroy($post_id)
     {
         $post = Post::findOrFail($post_id);
+        ForumVisibility::threadOrFail((int) $post->thread_id);
 
         // Check permissions
         $user = auth()->user();

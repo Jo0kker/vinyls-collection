@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\ForumVisibility;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
@@ -12,7 +13,7 @@ class ForumCategoryController extends Controller
 {
     public function show($category_id)
     {
-        $category = Category::findOrFail($category_id);
+        $category = ForumVisibility::categoryOrFail((int) $category_id);
         
         $threads = Thread::where('category_id', $category->id)
             ->with(['author', 'lastPost.author'])

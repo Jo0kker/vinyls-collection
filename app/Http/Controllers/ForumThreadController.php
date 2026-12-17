@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\ThreadSubscription;
 use App\Services\RecaptchaVerifier;
+use App\Support\ForumVisibility;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use TeamTeaTime\Forum\Models\Category;
@@ -17,20 +18,21 @@ class ForumThreadController extends Controller
         /**
          * @var Thread $thread
          */
-        $thread = Thread::withTrashed()->with('category', 'author')->findOrFail($thread_id);
+        $thread = ForumVisibility::threadOrFail((int) $thread_id, true)->load('category', 'author');
 
         // Les utilisateurs non connectés ne voient que les posts non supprimés
         // Les modérateurs/admins voient tous les posts (y compris supprimés)
         $postsQuery = Post::where('thread_id', $thread->id)
             ->with(['author.roles'])
-            ->orderBy('created_at', 'asc');
+            ->orderBy('created_at', 'asc')
+            ->orderBy('id', 'asc');
 
         // Si l'utilisateur est modérateur/admin, inclure les posts supprimés
-        if (auth()->check() && auth()->user()->roles()->whereIn('name', ['admin', 'moderator'])->exists()) {
+        if (ForumVisibility::canModerate()) {
             $postsQuery = $postsQuery->withTrashed();
         }
 
-        $posts = $postsQuery->paginate(20);
+        $posts = $postsQuery->paginate((int) config('forum.general.pagination.posts', 20));
 
         // Optimisation : récupérer les counts en une seule requête pour tous les auteurs
         $authorIds = $posts->getCollection()->pluck('author.id')->filter()->unique();
@@ -57,7 +59,8 @@ class ForumThreadController extends Controller
         }
 
         // Get all categories for move operation
-        $allCategories = Category::where('accepts_threads', true)
+        $allCategories = ForumVisibility::canModerate() ? Category::where('accepts_threads', true) : Category::whereRaw('1 = 0');
+        $allCategories = $allCategories
             ->where('id', '!=', $thread->category_id)
             ->get(['id', 'title']);
 
@@ -109,7 +112,8 @@ class ForumThreadController extends Controller
 
     public function create($category_id)
     {
-        $category = Category::findOrFail($category_id);
+        $category = ForumVisibility::categoryOrFail((int) $category_id);
+        abort_unless($category->accepts_threads, 404);
 
         return Inertia::render('Forum/Thread/Create', [
             'category' => [
@@ -122,7 +126,8 @@ class ForumThreadController extends Controller
 
     public function store(Request $request, RecaptchaVerifier $recaptcha, $category_id)
     {
-        $category = Category::findOrFail($category_id);
+        $category = ForumVisibility::categoryOrFail((int) $category_id);
+        abort_unless($category->accepts_threads, 404);
 
         $request->validate([
             'title' => 'required|string|max:255',
@@ -345,7 +350,7 @@ class ForumThreadController extends Controller
      */
     public function subscribe($thread_id)
     {
-        $thread = Thread::findOrFail($thread_id);
+        $thread = ForumVisibility::threadOrFail((int) $thread_id);
         $user = auth()->user();
 
         // Check if already subscribed
@@ -371,7 +376,7 @@ class ForumThreadController extends Controller
      */
     public function unsubscribe($thread_id)
     {
-        $thread = Thread::findOrFail($thread_id);
+        $thread = ForumVisibility::threadOrFail((int) $thread_id);
         $user = auth()->user();
 
         $subscription = ThreadSubscription::where('user_id', $user->id)

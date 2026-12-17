@@ -168,3 +168,32 @@ test('a forum reply queues its email without contacting the mail service during 
 
     Queue::assertPushed(SendQueuedNotifications::class, fn ($job) => $job->notification instanceof NewForumPostNotification && $job->queue === 'mail');
 });
+
+test('a forum notification opens the page and anchor of its reply', function () {
+    $author = forumNotificationUser();
+    $category = forumNotificationCategory();
+    $thread = Thread::create([
+        'category_id' => $category->id,
+        'author_id' => $author->id,
+        'title' => 'Discussion longue',
+        'locked' => false,
+        'pinned' => false,
+    ]);
+
+    for ($sequence = 1; $sequence <= 21; $sequence++) {
+        $post = Post::create([
+            'thread_id' => $thread->id,
+            'author_id' => $author->id,
+            'content' => "Message {$sequence}",
+            'sequence' => $sequence,
+        ]);
+    }
+
+    $notification = new NewForumPostNotification(
+        \App\Models\ForumThread::findOrFail($thread->id),
+        \App\Models\ForumPost::findOrFail($post->id),
+    );
+
+    expect($notification->toMail($author)->actionUrl)
+        ->toBe(route('forum.thread.show', ['thread_id' => $thread->id, 'page' => 2]).'#post-'.$post->id);
+});

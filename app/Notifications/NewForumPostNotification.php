@@ -45,7 +45,10 @@ class NewForumPostNotification extends Notification implements ShouldQueue
      */
     public function toMail(object $notifiable): MailMessage
     {
-        $threadUrl = route('forum.thread.show', ['thread_id' => $this->thread->id]) . '#post-' . $this->post->sequence;
+        $threadUrl = route('forum.thread.show', [
+            'thread_id' => $this->thread->id,
+            'page' => $this->post->getPage(),
+        ]) . '#post-' . $this->post->id;
         $unsubscribeUrl = route('forum.thread.unsubscribe', ['thread_id' => $this->thread->id]);
 
         $authorName = $this->post->author?->name ?? 'Un utilisateur';
