@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\ProfileUpdateRequest;
 use App\Models\User;
+use App\Services\DeleteUserAccount;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -40,13 +41,26 @@ class ProfileController extends Controller
             }
         }
 
+        if ($request->user()->email !== $request->email
+            && User::whereRaw('LOWER(email) = ?', [$request->email])
+                ->whereKeyNot($request->user()->id)
+                ->exists()) {
+            return back()->withErrors(['email' => 'Cette adresse e-mail est déjà utilisée.']);
+        }
+
         $request->user()->fill($request->validated());
 
-        if ($request->user()->isDirty('email')) {
+        $emailChanged = $request->user()->isDirty('email');
+
+        if ($emailChanged) {
             $request->user()->email_verified_at = null;
         }
 
         $request->user()->save();
+
+        if ($emailChanged) {
+            $request->user()->sendEmailVerificationNotification();
+        }
 
         return Redirect::route('profile.edit');
     }
@@ -124,7 +138,7 @@ class ProfileController extends Controller
     /**
      * Delete the user's account.
      */
-    public function destroy(Request $request): RedirectResponse
+    public function destroy(Request $request, DeleteUserAccount $deleteUserAccount): RedirectResponse
     {
         $request->validate([
             'password' => ['required', 'current_password'],
@@ -134,7 +148,7 @@ class ProfileController extends Controller
 
         Auth::logout();
 
-        $user->delete();
+        $deleteUserAccount->delete($user);
 
         $request->session()->invalidate();
         $request->session()->regenerateToken();
