@@ -14,6 +14,7 @@ use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Queue\Middleware\WithoutOverlapping;
 
 class RefixDiscogsVinylFormatChunkJob implements ShouldQueue
 {
@@ -26,6 +27,13 @@ class RefixDiscogsVinylFormatChunkJob implements ShouldQueue
     private const PROGRESS_KEY = 'vinyls:refix-discogs:progress';
     private const RATE_KEY = 'discogs-api';
     private const RATE_MAX_PER_MIN = 50;
+
+    public function middleware(): array
+    {
+        return [(new WithoutOverlapping('refix-discogs-vinyl-formats'))
+            ->dontRelease()
+            ->expireAfter(660)];
+    }
 
     public function __construct(
         public int $startId = 0,
