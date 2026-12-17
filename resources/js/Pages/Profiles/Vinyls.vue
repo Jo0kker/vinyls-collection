@@ -1,6 +1,7 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import VinylImage from '@/Components/VinylImage.vue';
+import ProfileAvatar from '@/Components/ProfileAvatar.vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import { ref, watch, computed } from 'vue';
 
@@ -196,9 +197,7 @@ const loadPage = (url) => {
                 <div class="bg-white dark:bg-gray-800 overflow-hidden shadow-sm sm:rounded-lg mb-6">
                     <div class="p-6">
                         <div class="flex items-start gap-4">
-                            <div class="w-16 h-16 bg-gradient-to-br from-purple-500 to-blue-600 rounded-full flex items-center justify-center text-white font-bold text-xl">
-                                {{ user.name.charAt(0).toUpperCase() }}
-                            </div>
+                            <ProfileAvatar :user="user" size="lg" />
                             <div class="flex-1">
                                 <h1 class="text-2xl font-bold text-gray-900 dark:text-white mb-2">
                                     Tous les vinyles de {{ user.name }}

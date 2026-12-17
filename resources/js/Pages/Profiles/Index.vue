@@ -1,5 +1,6 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+import ProfileAvatar from '@/Components/ProfileAvatar.vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import { ref } from 'vue';
 
@@ -138,9 +139,7 @@ const changeSort = () => {
                                 
                                 
                                 <div class="flex items-center mb-4">
-                                    <div class="w-12 h-12 bg-purple-600 rounded-full flex items-center justify-center text-white font-semibold text-lg">
-                                        {{ user.name.charAt(0).toUpperCase() }}
-                                    </div>
+                                    <ProfileAvatar :user="user" />
                                     <div class="ml-3">
                                         <h4 class="font-medium text-gray-900 dark:text-white">
                                             {{ user.name }}

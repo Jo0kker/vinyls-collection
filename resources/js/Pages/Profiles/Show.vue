@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import VinylImage from '@/Components/VinylImage.vue';
+import ProfileAvatar from '@/Components/ProfileAvatar.vue';
 import { Head, Link, usePage } from '@inertiajs/vue3';
 import { useGlobalMessaging } from '@/composables/useGlobalMessaging';
 
@@ -78,9 +79,7 @@ const formatDate = (date) => {
                     <div class="p-6">
                         <div class="flex flex-col md:flex-row items-start md:items-center gap-6">
                             
-                            <div class="w-24 h-24 bg-gradient-to-br from-purple-500 to-blue-600 rounded-full flex items-center justify-center text-white font-bold text-3xl">
-                                {{ user.name.charAt(0).toUpperCase() }}
-                            </div>
+                            <ProfileAvatar :user="user" size="xl" />
                             
                             <div class="flex-1">
                                 
