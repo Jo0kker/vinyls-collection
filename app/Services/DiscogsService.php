@@ -35,6 +35,7 @@ class DiscogsService
     {
         $timestamp = time();
         $nonce = $timestamp;
+        $callbackUrl = route('discogs.callback', ['nonce' => $callbackNonce]);
 
         $authHeader = sprintf(
             'OAuth oauth_consumer_key="%s",oauth_nonce="%s",oauth_signature="%s&",oauth_signature_method="PLAINTEXT",oauth_timestamp="%s",oauth_callback="%s"',
@@ -42,7 +43,7 @@ class DiscogsService
             $nonce,
             config('services.discogs.client_secret'),
             $timestamp,
-            config('services.discogs.redirect') . '?nonce=' . $callbackNonce
+            $callbackUrl
         );
 
         $response = Http::withHeaders([

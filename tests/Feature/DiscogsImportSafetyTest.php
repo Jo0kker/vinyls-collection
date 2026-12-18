@@ -13,6 +13,21 @@ beforeEach(function () {
     Http::preventStrayRequests();
 });
 
+test('Discogs authorization returns to the current site instead of a stale configured domain', function () {
+    config()->set('services.discogs.redirect', 'https://vinyls-collection.com/discogs/callback');
+    Http::fake(['https://api.discogs.com/oauth/request_token' => Http::response(
+        'oauth_token=test-token&oauth_token_secret=test-secret', 200
+    )]);
+
+    $tokens = app(DiscogsService::class)->getRequestToken('nonce-test');
+
+    expect($tokens['oauth_token'])->toBe('test-token');
+    Http::assertSent(fn ($request) => str_contains(
+        implode(',', $request->header('Authorization')),
+        'oauth_callback="'.route('discogs.callback', ['nonce' => 'nonce-test']).'"'
+    ));
+});
+
 function discogsSafetyImport(): array
 {
     $user = User::factory()->create([
