@@ -77,14 +77,14 @@ class ImportDiscogsCollectionJob implements ShouldQueue
             $import->markAsStarted($totalItems);
 
             if ($totalItems === 0) {
-                // No items in Discogs folder, remove all items from this folder
-                $this->removeOrphanedItems($collection, []);
+                // An empty folder must never silently erase an existing collection.
                 $import->markAsCompleted();
                 return;
             }
 
             // Track all Discogs vinyl IDs we encounter (for orphan cleanup)
             $syncedVinylIds = [];
+            $hadItemErrors = false;
 
             // Process all items
             $generator = $discogsService->getAllFolderItems(
@@ -107,6 +107,7 @@ class ImportDiscogsCollectionJob implements ShouldQueue
                         $syncedVinylIds[] = $result['vinyl_id'];
                     }
                 } catch (\Exception $e) {
+                    $hadItemErrors = true;
                     $releaseName = $release['basic_information']['title'] ?? 'Unknown';
                     $import->addError($releaseName, $e->getMessage());
                     $import->incrementProgress(false);
@@ -115,6 +116,15 @@ class ImportDiscogsCollectionJob implements ShouldQueue
                         'error' => $e->getMessage()
                     ]);
                 }
+            }
+
+            if ((int) $import->fresh()->processed_items !== (int) $totalItems) {
+                throw new \RuntimeException('Discogs a renvoyé un nombre incomplet de références. Aucun disque existant n’a été retiré.');
+            }
+
+            if ($hadItemErrors) {
+                $import->markAsFailed('Certaines références n’ont pas pu être importées. Aucun disque existant n’a été retiré.');
+                return;
             }
 
             // Remove items that are no longer in Discogs folder
@@ -176,7 +186,15 @@ class ImportDiscogsCollectionJob implements ShouldQueue
             $query->whereNotIn('vinyl_id', $syncedVinylIds);
         }
 
-        return $query->delete();
+        $removed = 0;
+        $query->chunkById(200, function ($items) use (&$removed) {
+            foreach ($items as $item) {
+                $item->delete();
+                $removed++;
+            }
+        });
+
+        return $removed;
     }
 
     /**

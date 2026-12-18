@@ -109,8 +109,7 @@ class DiscogsService
      */
     public function getIdentity(string $accessToken, string $accessTokenSecret): array
     {
-        $response = $this->makeOAuthRequest('oauth/identity', $accessToken, $accessTokenSecret);
-        return $response ?? [];
+        return $this->makeOAuthRequest('oauth/identity', $accessToken, $accessTokenSecret);
     }
 
     /**
@@ -118,8 +117,7 @@ class DiscogsService
      */
     public function getUserProfile(string $username, string $accessToken, string $accessTokenSecret): array
     {
-        $response = $this->makeOAuthRequest("users/{$username}", $accessToken, $accessTokenSecret);
-        return $response ?? [];
+        return $this->makeOAuthRequest("users/{$username}", $accessToken, $accessTokenSecret);
     }
 
     // ==========================================
@@ -165,7 +163,13 @@ class DiscogsService
             ['page' => $page, 'per_page' => $perPage]
         );
 
-        return $response ?? ['releases' => [], 'pagination' => []];
+        if (!is_array($response['releases'] ?? null)
+            || !is_numeric($response['pagination']['items'] ?? null)
+            || !is_numeric($response['pagination']['pages'] ?? null)) {
+            throw new \RuntimeException('Réponse incomplète de Discogs pour ce dossier.');
+        }
+
+        return $response;
     }
 
     /**
@@ -177,7 +181,7 @@ class DiscogsService
         int $folderId,
         string $accessToken,
         string $accessTokenSecret,
-        callable $progressCallback = null
+        ?callable $progressCallback = null
     ): \Generator {
         $page = 1;
         $perPage = 50;
@@ -212,7 +216,7 @@ class DiscogsService
     /**
      * Make an OAuth authenticated request
      */
-    private function makeOAuthRequest(string $endpoint, string $accessToken, string $accessTokenSecret, array $queryParams = []): ?array
+    private function makeOAuthRequest(string $endpoint, string $accessToken, string $accessTokenSecret, array $queryParams = []): array
     {
         $timestamp = time();
         $nonce = $timestamp . rand(1000, 9999);
@@ -232,29 +236,37 @@ class DiscogsService
                 'User-Agent' => $this->userAgent,
                 'Authorization' => $authHeader,
             ])->get($this->baseUrl . '/' . $endpoint, $queryParams);
-
-            // Update rate limit info from headers
-            $this->rateLimitRemaining = (int) ($response->header('X-Discogs-Ratelimit-Remaining') ?? 60);
-
-            if ($response->successful()) {
-                return $response->json();
-            }
-
-            Log::error('Discogs OAuth Request Error', [
-                'endpoint' => $endpoint,
-                'status' => $response->status(),
-                'body' => $response->body()
-            ]);
-
-            return null;
-
         } catch (\Exception $e) {
             Log::error('Discogs OAuth Request Exception', [
-                'endpoint' => $endpoint,
-                'error' => $e->getMessage()
+                'operation' => preg_replace('#users/[^/]+#', 'users/{user}', $endpoint),
+                'exception' => get_class($e),
             ]);
-            return null;
+
+            throw new \RuntimeException('Connexion à Discogs impossible. Réessayez plus tard.', previous: $e);
         }
+
+        // Update rate limit info from headers
+        $remaining = $response->header('X-Discogs-Ratelimit-Remaining');
+        $this->rateLimitRemaining = is_numeric($remaining) ? (int) $remaining : 60;
+
+        if (! $response->successful()) {
+            Log::warning('Discogs OAuth Request Error', [
+                'operation' => preg_replace('#users/[^/]+#', 'users/{user}', $endpoint),
+                'status' => $response->status(),
+            ]);
+
+            throw new \RuntimeException($response->status() === 429
+                ? 'Discogs limite temporairement les requêtes (HTTP 429). Réessayez plus tard.'
+                : 'Discogs a refusé la requête (HTTP '.$response->status().').');
+        }
+
+        $data = $response->json();
+
+        if (! is_array($data)) {
+            throw new \RuntimeException('Réponse invalide de Discogs.');
+        }
+
+        return $data;
     }
 
     /**
