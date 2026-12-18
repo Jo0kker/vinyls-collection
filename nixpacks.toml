@@ -7,8 +7,8 @@ IS_LARAVEL = "1"
 NIXPACKS_PHP_ROOT_DIR = "/app/public"
 
 [phases.setup]
-# Nixpkgs revision with PHP 8.4.28 (2026-11 security fixes).
-nixpkgsArchive = "0e38b80e89954d74990f056730ca713b6d95cdd6"
+# Nixpkgs revision with PHP 8.4.29 (2026-12 security fixes).
+nixpkgsArchive = "437058a7e4d6b232283cfcb3c38f81b7b1f94691"
 nixPkgs = [
   "...",
   "python311Packages.supervisor",
@@ -20,7 +20,7 @@ nixPkgs = [
 [phases.build]
 cmds = [
     # Prevent a deploy if the builder resolves an older, vulnerable runtime.
-    "php -r 'exit((PHP_VERSION_ID >= 80428 && PHP_VERSION_ID < 80500) ? 0 : 1);'",
+    "php -r 'exit((PHP_VERSION_ID >= 80429 && PHP_VERSION_ID < 80500) ? 0 : 1);'",
     "node -e 'const v=process.versions.node.split(\".\").map(Number); process.exit(v[0] === 22 && (v[1] > 23 || v[1] === 23 && v[2] >= 4) ? 0 : 1)'",
     # Build des assets frontend avec Vite
     "yarn build",
